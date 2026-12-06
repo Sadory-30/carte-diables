@@ -165,38 +165,64 @@ function ajouterColonnes(map) {
     });
   });
 } 
-// ===== Réglages pour les petits écrans (téléphone) =====
-// Ce bloc ne change RIEN sur ordinateur.
-// Sur un écran de moins de 750 px de large, il recule la caméra
-// pour que toute la Belgique et les 12 clubs soient visibles,
-// dans la moitié basse de l'écran (le texte défile au-dessus).
-// Pour ajuster : change "zoom" (plus petit = plus loin)
-// ou "center" ([longitude, latitude]) d'un chapitre ci-dessous.
+// ===== Réglages pour les petits écrans (téléphone) – version 3 =====
+// Ce bloc ne change RIEN sur ordinateur (écran de 600 px ou plus).
+// Sur téléphone :
+//  - la caméra recule pour montrer toute la Belgique sous le texte ;
+//  - les noms de clubs sont raccourcis (« Bruges », « Anderlecht »...) ;
+//  - quand deux étiquettes se chevauchent, seule celle du plus gros club
+//    s'affiche (les colonnes, elles, restent toutes visibles) ;
+//  - l'encadré de texte est plus compact.
+// Pour ajuster : change "zoom" (plus petit = plus loin) ou "center".
 var reglagesMobile = {
     
-intro:    { center: [4.40, 50.80], zoom: 6.15 },
+intro:    { center: [4.40, 50.80], zoom: 6.30 },
     
-p2000:    { center: [4.40, 50.80], zoom: 6.05 },
+p2000:    { center: [4.40, 50.80], zoom: 6.15 },
     
-p2010:    { center: [4.40, 50.80], zoom: 6.05 },
+p2010:    { center: [4.40, 50.80], zoom: 6.15 },
     
-p2019:    { center: [4.40, 50.80], zoom: 6.05 },
+p2019:    { center: [4.40, 50.80], zoom: 6.15 },
     
-wallonie: { center: [4.90, 50.60], zoom: 6.40 },
+wallonie: { center: [4.90, 50.60], zoom: 6.50 },
     
-bilan:    { center: [4.40, 50.80], zoom: 6.05 }
+bilan:    { center: [4.40, 50.80], zoom: 6.15 }
 };
-if (window.innerWidth < 750) {
+var nomsCourts = ['match', ['get', 'club'],
     
-// Les zooms ci-dessus sont prévus pour un téléphone de 375 px de large.
+'Club Brugge KV', 'Bruges',
     
-// Sur un écran un peu plus large, on rapproche légèrement la caméra.
+'RSC Anderlecht', 'Anderlecht',
+    
+'KRC Genk', 'Genk',
+    
+'KAA La Gantoise', 'La Gantoise',
+    
+'Oud-Heverlee Leuven', 'OHL',
+    
+'Standard de Liège', 'Standard',
+    
+'Royal Antwerp FC', 'Antwerp',
+    
+'KV Mechelen', 'Malines',
+    
+'Zulte Waregem', 'Zulte Waregem',
+    
+'KVC Westerlo', 'Westerlo',
+    
+'R Charleroi SC', 'Charleroi',
+    
+'K. Saint-Trond VV', 'Saint-Trond',
+    
+['get', 'club']
+];
+if (window.innerWidth < 600) {
+    
+// Zooms prévus pour un écran de 375 px ; on adapte aux autres largeurs.
     
 var bonusZoom = Math.log(window.innerWidth / 375) / Math.LN2;
     
-// La moitié haute de l'écran est laissée au texte.
-    
-var placeTexte = Math.round(window.innerHeight * 0.5);
+var placeTexte = Math.round(window.innerHeight * 0.45);
     
 config.chapters.forEach(function (chapitre) {
         
@@ -210,21 +236,71 @@ chapitre.location.center = reglage.center;
         
 chapitre.location.zoom = Math.min(reglage.zoom + bonusZoom, zoomOrdi);
         
+chapitre.location.pitch = Math.min(chapitre.location.pitch || 0, 35);
+        
 chapitre.location.padding = { top: placeTexte, bottom: 0, left: 0, right: 0 };
     
 });
     
-// Noms des clubs un peu plus petits sur téléphone
+// Encadré de texte plus compact
+    
+var styleMobile = document.createElement('style');
+    
+styleMobile.textContent =
+        
+'.step div { padding: 12px 16px !important; font-size: 14px !important; line-height: 1.45 !important; }' +
+        
+'.step h3 { font-size: 16px !important; line-height: 1.3 !important; margin: 0 0 6px 0 !important; }';
+    
+document.head.appendChild(styleMobile);
+    
+// Étiquettes plus lisibles
+    
+var calquesTexte = [['noms_clubs', 'total'], ['lab_total', 'total'], ['lab_2000', 'p2000'], ['lab_2010', 'p2010'], ['lab_2019', 'p2019']];
     
 window.addEventListener('load', function () {
         
-map.on('idle', function () {
+map.on('render', function () {
             
-['noms_clubs', 'lab_total', 'lab_2000', 'lab_2010', 'lab_2019'].forEach(function (id) {
+calquesTexte.forEach(function (c) {
                 
-if (map.getLayer(id) && map.getLayoutProperty(id, 'text-size') !== 10) {
+var id = c[0], champ = c[1];
+                
+if (!map.getLayer(id)) return;
+                
+// 1) Une seule fois par calque : noms courts, taille 11,
+                
+//    et le plus gros club gagne quand deux étiquettes se touchent.
+                
+if (map.getLayoutProperty(id, 'text-size') !== 11) {
                     
-map.setLayoutProperty(id, 'text-size', 10);
+if (id === 'noms_clubs') {
+                        
+map.setLayoutProperty(id, 'text-field', nomsCourts);
+                    
+} else {
+                        
+map.setLayoutProperty(id, 'text-field', ['case', ['==', ['get', champ], 0], '',
+                            
+['concat', nomsCourts, ' ', ['to-string', ['get', champ]]]]);
+                    
+}
+                    
+map.setLayoutProperty(id, 'text-size', 11);
+                    
+map.setLayoutProperty(id, 'text-allow-overlap', false);
+                    
+map.setLayoutProperty(id, 'symbol-sort-key', ['-', 0, ['get', champ]]);
+                
+}
+                
+// 2) Un calque transparent est masqué pour ne pas cacher les autres.
+                
+var visible = map.getPaintProperty(id, 'text-opacity') > 0 ? 'visible' : 'none';
+                
+if ((map.getLayoutProperty(id, 'visibility') || 'visible') !== visible) {
+                    
+map.setLayoutProperty(id, 'visibility', visible);
                 
 }
             
@@ -235,6 +311,3 @@ map.setLayoutProperty(id, 'text-size', 10);
 });
 }
 // ===== Fin des réglages mobile =====
-
- 
-
