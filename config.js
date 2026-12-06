@@ -165,8 +165,8 @@ function ajouterColonnes(map) {
     });
   });
 } 
-// ===== Réglages pour les petits écrans (téléphone) – version 4 =====
-// Ce bloc ne change RIEN quand la carte fait 600 px de large ou plus.
+// ===== Réglages pour les petits écrans (téléphone) – version 5 =====
+// Ce bloc ne change RIEN quand la carte fait 750 px de large ou plus.
 // Nouveauté v4 : la carte vérifie sa largeur à CHAQUE chapitre
 // (et plus seulement au chargement), donc le PC garde toujours
 // ses réglages d'origine, même si Shorthand a d'abord chargé
@@ -219,7 +219,7 @@ var nomsCourts = ['match', ['get', 'club'],
     
 ['get', 'club']
 ];
-function estMobile() { return window.innerWidth < 600; }
+function estMobile() { return window.innerWidth < 750; }
 // 1) Caméra : on garde les réglages PC tels quels, et on calcule
 //    la version téléphone seulement si la carte est étroite.
 config.chapters.forEach(function (chapitre) {
@@ -268,7 +268,7 @@ return this[nom](cameraAdaptee(loc));
 });
 // 2) Encadré de texte plus compact, seulement sur écran étroit
 var styleMobile = document.createElement('style');
-styleMobile.textContent = '@media (max-width: 599px) {' +
+styleMobile.textContent = '@media (max-width: 749px) {' +
     
 '.step div { padding: 12px 16px !important; font-size: 14px !important; line-height: 1.45 !important; }' +
     
