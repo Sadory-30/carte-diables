@@ -164,6 +164,77 @@ function ajouterColonnes(map) {
       paint: { 'text-color': '#333333', 'text-halo-color': '#ffffff', 'text-halo-width': 1.5, 'text-opacity': 0 }
     });
   });
+} 
+// ===== Réglages pour les petits écrans (téléphone) =====
+// Ce bloc ne change RIEN sur ordinateur.
+// Sur un écran de moins de 750 px de large, il recule la caméra
+// pour que toute la Belgique et les 12 clubs soient visibles,
+// dans la moitié basse de l'écran (le texte défile au-dessus).
+// Pour ajuster : change "zoom" (plus petit = plus loin)
+// ou "center" ([longitude, latitude]) d'un chapitre ci-dessous.
+var reglagesMobile = {
+    
+intro:    { center: [4.40, 50.80], zoom: 6.15 },
+    
+p2000:    { center: [4.40, 50.80], zoom: 6.05 },
+    
+p2010:    { center: [4.40, 50.80], zoom: 6.05 },
+    
+p2019:    { center: [4.40, 50.80], zoom: 6.05 },
+    
+wallonie: { center: [4.90, 50.60], zoom: 6.40 },
+    
+bilan:    { center: [4.40, 50.80], zoom: 6.05 }
+};
+if (window.innerWidth < 750) {
+    
+// Les zooms ci-dessus sont prévus pour un téléphone de 375 px de large.
+    
+// Sur un écran un peu plus large, on rapproche légèrement la caméra.
+    
+var bonusZoom = Math.log(window.innerWidth / 375) / Math.LN2;
+    
+// La moitié haute de l'écran est laissée au texte.
+    
+var placeTexte = Math.round(window.innerHeight * 0.5);
+    
+config.chapters.forEach(function (chapitre) {
+        
+var reglage = reglagesMobile[chapitre.id];
+        
+if (!reglage) return;
+        
+var zoomOrdi = chapitre.location.zoom;
+        
+chapitre.location.center = reglage.center;
+        
+chapitre.location.zoom = Math.min(reglage.zoom + bonusZoom, zoomOrdi);
+        
+chapitre.location.padding = { top: placeTexte, bottom: 0, left: 0, right: 0 };
+    
+});
+    
+// Noms des clubs un peu plus petits sur téléphone
+    
+window.addEventListener('load', function () {
+        
+map.on('idle', function () {
+            
+['noms_clubs', 'lab_total', 'lab_2000', 'lab_2010', 'lab_2019'].forEach(function (id) {
+                
+if (map.getLayer(id) && map.getLayoutProperty(id, 'text-size') !== 10) {
+                    
+map.setLayoutProperty(id, 'text-size', 10);
+                
 }
+            
+});
+        
+});
+    
+});
+}
+// ===== Fin des réglages mobile =====
+
  
 
