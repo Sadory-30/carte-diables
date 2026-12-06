@@ -165,7 +165,7 @@ function ajouterColonnes(map) {
     });
   });
 } 
-// ===== Réglages pour les petits écrans (téléphone) – version 6 =====
+// ===== Réglages pour les petits écrans (téléphone) – version 5 =====
 // Ce bloc ne change RIEN quand la carte fait 750 px de large ou plus.
 // Nouveauté v4 : la carte vérifie sa largeur à CHAQUE chapitre
 // (et plus seulement au chargement), donc le PC garde toujours
@@ -173,23 +173,52 @@ function ajouterColonnes(map) {
 // la carte en petit.
 // Sur téléphone :
 //  - la caméra recule pour montrer toute la Belgique sous le texte ;
-//  - les étiquettes restent exactement les mêmes que sur PC ;
+//  - noms de clubs courts ; si deux étiquettes se touchent,
+//    seule celle du plus gros club s'affiche ;
 //  - encadré de texte plus compact.
 // Pour ajuster le téléphone : change "zoom" (plus petit = plus loin) ou "center".
 var reglagesMobile = {
     
-intro:    { center: [4.40, 50.80], zoom: 6.70 },
+intro:    { center: [4.40, 50.80], zoom: 6.30 },
     
-p2000:    { center: [4.40, 50.80], zoom: 6.55 },
+p2000:    { center: [4.40, 50.80], zoom: 6.15 },
     
-p2010:    { center: [4.40, 50.80], zoom: 6.55 },
+p2010:    { center: [4.40, 50.80], zoom: 6.15 },
     
-p2019:    { center: [4.40, 50.80], zoom: 6.55 },
+p2019:    { center: [4.40, 50.80], zoom: 6.15 },
     
-wallonie: { center: [4.90, 50.60], zoom: 6.90 },
+wallonie: { center: [4.90, 50.60], zoom: 6.50 },
     
-bilan:    { center: [4.40, 50.80], zoom: 6.55 }
+bilan:    { center: [4.40, 50.80], zoom: 6.15 }
 };
+var nomsCourts = ['match', ['get', 'club'],
+    
+'Club Brugge KV', 'Bruges',
+    
+'RSC Anderlecht', 'Anderlecht',
+    
+'KRC Genk', 'Genk',
+    
+'KAA La Gantoise', 'La Gantoise',
+    
+'Oud-Heverlee Leuven', 'OHL',
+    
+'Standard de Liège', 'Standard',
+    
+'Royal Antwerp FC', 'Antwerp',
+    
+'KV Mechelen', 'Malines',
+    
+'Zulte Waregem', 'Zulte Waregem',
+    
+'KVC Westerlo', 'Westerlo',
+    
+'R Charleroi SC', 'Charleroi',
+    
+'K. Saint-Trond VV', 'Saint-Trond',
+    
+['get', 'club']
+];
 function estMobile() { return window.innerWidth < 750; }
 // 1) Caméra : on garde les réglages PC tels quels, et on calcule
 //    la version téléphone seulement si la carte est étroite.
@@ -247,9 +276,83 @@ styleMobile.textContent = '@media (max-width: 749px) {' +
     
 '}';
 document.head.appendChild(styleMobile);
-// 3) Au chargement sur téléphone, on place tout de suite la caméra
+// 3) Étiquettes : version courte sur téléphone, version d'origine sur PC
+var calquesTexte = [['noms_clubs', 'total'], ['lab_total', 'total'], ['lab_2000', 'p2000'], ['lab_2010', 'p2010'], ['lab_2019', 'p2019']];
+var etiquettesOrdi = {};
 window.addEventListener('load', function () {
     
 if (estMobile()) map.jumpToAdaptatif(config.chapters[0].location);
+    
+map.on('render', function () {
+        
+var mobile = estMobile();
+        
+calquesTexte.forEach(function (c) {
+            
+var id = c[0], champ = c[1];
+            
+if (!map.getLayer(id)) return;
+            
+var tailleActuelle = map.getLayoutProperty(id, 'text-size');
+            
+if (tailleActuelle !== 11) {
+                
+// on mémorise la version PC avant d'y toucher
+                
+etiquettesOrdi[id] = {
+                    
+field: map.getLayoutProperty(id, 'text-field'),
+                    
+size: tailleActuelle
+                
+};
+            
+}
+            
+if (mobile && tailleActuelle !== 11) {
+                
+if (id === 'noms_clubs') {
+                    
+map.setLayoutProperty(id, 'text-field', nomsCourts);
+                
+} else {
+                    
+map.setLayoutProperty(id, 'text-field', ['case', ['==', ['get', champ], 0], '',
+                        
+['concat', nomsCourts, ' ', ['to-string', ['get', champ]]]]);
+                
+}
+                
+map.setLayoutProperty(id, 'text-size', 11);
+                
+map.setLayoutProperty(id, 'text-allow-overlap', false);
+                
+map.setLayoutProperty(id, 'symbol-sort-key', ['-', 0, ['get', champ]]);
+            
+}
+            
+if (!mobile && tailleActuelle === 11 && etiquettesOrdi[id]) {
+                
+map.setLayoutProperty(id, 'text-field', etiquettesOrdi[id].field);
+                
+map.setLayoutProperty(id, 'text-size', etiquettesOrdi[id].size);
+                
+map.setLayoutProperty(id, 'text-allow-overlap', true);
+            
+}
+            
+// sur téléphone, un calque transparent est masqué pour ne pas gêner les autres
+            
+var visible = (!mobile || map.getPaintProperty(id, 'text-opacity') > 0) ? 'visible' : 'none';
+            
+if ((map.getLayoutProperty(id, 'visibility') || 'visible') !== visible) {
+                
+map.setLayoutProperty(id, 'visibility', visible);
+            
+}
+        
+});
+    
+});
 });
 // ===== Fin des réglages mobile =====
