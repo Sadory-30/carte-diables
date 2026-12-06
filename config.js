@@ -165,15 +165,18 @@ function ajouterColonnes(map) {
     });
   });
 } 
-// ===== Réglages pour les petits écrans (téléphone) – version 3 =====
-// Ce bloc ne change RIEN sur ordinateur (écran de 600 px ou plus).
+// ===== Réglages pour les petits écrans (téléphone) – version 4 =====
+// Ce bloc ne change RIEN quand la carte fait 600 px de large ou plus.
+// Nouveauté v4 : la carte vérifie sa largeur à CHAQUE chapitre
+// (et plus seulement au chargement), donc le PC garde toujours
+// ses réglages d'origine, même si Shorthand a d'abord chargé
+// la carte en petit.
 // Sur téléphone :
 //  - la caméra recule pour montrer toute la Belgique sous le texte ;
-//  - les noms de clubs sont raccourcis (« Bruges », « Anderlecht »...) ;
-//  - quand deux étiquettes se chevauchent, seule celle du plus gros club
-//    s'affiche (les colonnes, elles, restent toutes visibles) ;
-//  - l'encadré de texte est plus compact.
-// Pour ajuster : change "zoom" (plus petit = plus loin) ou "center".
+//  - noms de clubs courts ; si deux étiquettes se touchent,
+//    seule celle du plus gros club s'affiche ;
+//  - encadré de texte plus compact.
+// Pour ajuster le téléphone : change "zoom" (plus petit = plus loin) ou "center".
 var reglagesMobile = {
     
 intro:    { center: [4.40, 50.80], zoom: 6.30 },
@@ -216,98 +219,140 @@ var nomsCourts = ['match', ['get', 'club'],
     
 ['get', 'club']
 ];
-if (window.innerWidth < 600) {
-    
-// Zooms prévus pour un écran de 375 px ; on adapte aux autres largeurs.
-    
-var bonusZoom = Math.log(window.innerWidth / 375) / Math.LN2;
-    
-var placeTexte = Math.round(window.innerHeight * 0.45);
-    
+function estMobile() { return window.innerWidth < 600; }
+// 1) Caméra : on garde les réglages PC tels quels, et on calcule
+//    la version téléphone seulement si la carte est étroite.
 config.chapters.forEach(function (chapitre) {
-        
-var reglage = reglagesMobile[chapitre.id];
-        
-if (!reglage) return;
-        
-var zoomOrdi = chapitre.location.zoom;
-        
-chapitre.location.center = reglage.center;
-        
-chapitre.location.zoom = Math.min(reglage.zoom + bonusZoom, zoomOrdi);
-        
-chapitre.location.pitch = Math.min(chapitre.location.pitch || 0, 35);
-        
-chapitre.location.padding = { top: placeTexte, bottom: 0, left: 0, right: 0 };
     
+if (!chapitre.location) return;
+    
+chapitre.location.versionMobile = reglagesMobile[chapitre.id];
+    
+chapitre.mapAnimation = (chapitre.mapAnimation || 'flyTo') + 'Adaptatif';
 });
+function cameraAdaptee(loc) {
     
-// Encadré de texte plus compact
+var cible = {};
     
-var styleMobile = document.createElement('style');
+for (var cle in loc) { if (cle !== 'versionMobile') cible[cle] = loc[cle]; }
     
-styleMobile.textContent =
+var mob = loc.versionMobile;
+    
+if (estMobile() && mob) {
         
-'.step div { padding: 12px 16px !important; font-size: 14px !important; line-height: 1.45 !important; }' +
+var bonusZoom = Math.log(window.innerWidth / 375) / Math.LN2;
         
-'.step h3 { font-size: 16px !important; line-height: 1.3 !important; margin: 0 0 6px 0 !important; }';
-    
-document.head.appendChild(styleMobile);
-    
-// Étiquettes plus lisibles
-    
-var calquesTexte = [['noms_clubs', 'total'], ['lab_total', 'total'], ['lab_2000', 'p2000'], ['lab_2010', 'p2010'], ['lab_2019', 'p2019']];
-    
-window.addEventListener('load', function () {
+cible.center = mob.center;
         
-map.on('render', function () {
-            
-calquesTexte.forEach(function (c) {
-                
-var id = c[0], champ = c[1];
-                
-if (!map.getLayer(id)) return;
-                
-// 1) Une seule fois par calque : noms courts, taille 11,
-                
-//    et le plus gros club gagne quand deux étiquettes se touchent.
-                
-if (map.getLayoutProperty(id, 'text-size') !== 11) {
-                    
-if (id === 'noms_clubs') {
-                        
-map.setLayoutProperty(id, 'text-field', nomsCourts);
-                    
+cible.zoom = Math.min(mob.zoom + bonusZoom, loc.zoom);
+        
+cible.pitch = Math.min(loc.pitch || 0, 35);
+        
+cible.padding = { top: Math.round(window.innerHeight * 0.45), bottom: 0, left: 0, right: 0 };
+    
 } else {
-                        
-map.setLayoutProperty(id, 'text-field', ['case', ['==', ['get', champ], 0], '',
-                            
-['concat', nomsCourts, ' ', ['to-string', ['get', champ]]]]);
-                    
+        
+cible.padding = { top: 0, bottom: 0, left: 0, right: 0 };
+    
 }
-                    
-map.setLayoutProperty(id, 'text-size', 11);
-                    
-map.setLayoutProperty(id, 'text-allow-overlap', false);
-                    
-map.setLayoutProperty(id, 'symbol-sort-key', ['-', 0, ['get', champ]]);
-                
+    
+return cible;
 }
+['flyTo', 'easeTo', 'jumpTo'].forEach(function (nom) {
+    
+mapboxgl.Map.prototype[nom + 'Adaptatif'] = function (loc) {
+        
+return this[nom](cameraAdaptee(loc));
+    
+};
+});
+// 2) Encadré de texte plus compact, seulement sur écran étroit
+var styleMobile = document.createElement('style');
+styleMobile.textContent = '@media (max-width: 599px) {' +
+    
+'.step div { padding: 12px 16px !important; font-size: 14px !important; line-height: 1.45 !important; }' +
+    
+'.step h3 { font-size: 16px !important; line-height: 1.3 !important; margin: 0 0 6px 0 !important; }' +
+    
+'}';
+document.head.appendChild(styleMobile);
+// 3) Étiquettes : version courte sur téléphone, version d'origine sur PC
+var calquesTexte = [['noms_clubs', 'total'], ['lab_total', 'total'], ['lab_2000', 'p2000'], ['lab_2010', 'p2010'], ['lab_2019', 'p2019']];
+var etiquettesOrdi = {};
+window.addEventListener('load', function () {
+    
+if (estMobile()) map.jumpToAdaptatif(config.chapters[0].location);
+    
+map.on('render', function () {
+        
+var mobile = estMobile();
+        
+calquesTexte.forEach(function (c) {
+            
+var id = c[0], champ = c[1];
+            
+if (!map.getLayer(id)) return;
+            
+var tailleActuelle = map.getLayoutProperty(id, 'text-size');
+            
+if (tailleActuelle !== 11) {
                 
-// 2) Un calque transparent est masqué pour ne pas cacher les autres.
+// on mémorise la version PC avant d'y toucher
                 
-var visible = map.getPaintProperty(id, 'text-opacity') > 0 ? 'visible' : 'none';
-                
-if ((map.getLayoutProperty(id, 'visibility') || 'visible') !== visible) {
+etiquettesOrdi[id] = {
                     
-map.setLayoutProperty(id, 'visibility', visible);
+field: map.getLayoutProperty(id, 'text-field'),
+                    
+size: tailleActuelle
                 
+};
+            
 }
             
-});
+if (mobile && tailleActuelle !== 11) {
+                
+if (id === 'noms_clubs') {
+                    
+map.setLayoutProperty(id, 'text-field', nomsCourts);
+                
+} else {
+                    
+map.setLayoutProperty(id, 'text-field', ['case', ['==', ['get', champ], 0], '',
+                        
+['concat', nomsCourts, ' ', ['to-string', ['get', champ]]]]);
+                
+}
+                
+map.setLayoutProperty(id, 'text-size', 11);
+                
+map.setLayoutProperty(id, 'text-allow-overlap', false);
+                
+map.setLayoutProperty(id, 'symbol-sort-key', ['-', 0, ['get', champ]]);
+            
+}
+            
+if (!mobile && tailleActuelle === 11 && etiquettesOrdi[id]) {
+                
+map.setLayoutProperty(id, 'text-field', etiquettesOrdi[id].field);
+                
+map.setLayoutProperty(id, 'text-size', etiquettesOrdi[id].size);
+                
+map.setLayoutProperty(id, 'text-allow-overlap', true);
+            
+}
+            
+// sur téléphone, un calque transparent est masqué pour ne pas gêner les autres
+            
+var visible = (!mobile || map.getPaintProperty(id, 'text-opacity') > 0) ? 'visible' : 'none';
+            
+if ((map.getLayoutProperty(id, 'visibility') || 'visible') !== visible) {
+                
+map.setLayoutProperty(id, 'visibility', visible);
+            
+}
         
 });
     
 });
-}
+});
 // ===== Fin des réglages mobile =====
